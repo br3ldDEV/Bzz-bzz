@@ -17,7 +17,7 @@ from bzz_hotkeys import GlobalHotkeys
 from bzz_i18n import tr
 
 APP_NAME = "Bzz bzz"
-APP_VERSION = "2.0.0"
+APP_VERSION = "2.0.1"
 BASE = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
 EXE_DIR = os.path.dirname(sys.executable) if getattr(sys, "frozen", False) else os.path.dirname(os.path.abspath(__file__))
 IS_PORTABLE = ("--portable" in sys.argv) or os.path.exists(os.path.join(EXE_DIR, "portable.flag"))
@@ -481,6 +481,7 @@ class Main(QWidget):
 
         self.lb_engine = lbl("", "muted", False)
         self.cb_engine = QComboBox()
+        self.cb_engine.setMinimumWidth(200)
         self._populate_engines()
         v.addLayout(row(self.lb_engine, self.cb_engine, stretch_first=True))
 
@@ -636,12 +637,11 @@ class Main(QWidget):
     def _populate_engines(self):
         self.cb_engine.blockSignals(True)
         self.cb_engine.clear()
-        saved = self.cfg.get("denoiser", "rnnoise")
+        active_id = getattr(self.engine.denoiser, "id", self.cfg.get("denoiser", "rnnoise"))
         sel_idx = 0
-        for idx, (eid, name, installed) in enumerate(dsp.available_denoisers()):
-            label = name if installed else self._t("denoise_not_installed", name=name)
-            self.cb_engine.addItem(label, eid)
-            if eid == saved:
+        for idx, (eid, name, _installed) in enumerate(dsp.available_denoisers()):
+            self.cb_engine.addItem(name, eid)
+            if eid == active_id:
                 sel_idx = idx
         self.cb_engine.setCurrentIndex(sel_idx)
         self.cb_engine.blockSignals(False)
@@ -845,9 +845,12 @@ class Main(QWidget):
         eid = self.cb_engine.currentData()
         if not eid:
             return
-        self.cfg["denoiser"] = eid
-        self._save()
         self.engine.set_denoiser(eid)
+        actual_id = getattr(self.engine.denoiser, "id", eid)
+        self.cfg["denoiser"] = actual_id
+        self._save()
+        if actual_id != eid:
+            self._populate_engines()
         self._refresh_labels()
 
     def _apply_cfg_to_engine(self):

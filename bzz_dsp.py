@@ -263,11 +263,17 @@ class DeepFilterDenoiser:
 
 class SpectralDenoiser:
     id = "spectral"
-    name = "Spectral"
+    name = "Spectral (Soft)"
 
-    def __init__(self):
+    def __init__(self, strength=1.6, floor=0.25, id_override=None, name_override=None):
+        if id_override:
+            self.id = id_override
+        if name_override:
+            self.name = name_override
         n = BLOCK
         self.n = n
+        self._strength = float(strength)
+        self._floor = float(floor)
         self.win = np.sin(np.pi * (np.arange(2 * n) + 0.5) / (2 * n)).astype(np.float32)
         self.prev = np.zeros(n, np.float32)
         self.tail = np.zeros(n, np.float32)
@@ -285,12 +291,19 @@ class SpectralDenoiser:
             self.ps, self.noise, self.g = p.copy(), p.copy(), np.ones_like(p)
         self.ps = 0.8 * self.ps + 0.2 * p
         self.noise = np.minimum(self.ps, self.noise * 1.002)
-        g = np.clip(1.0 - 1.6 * self.noise / self.ps, 0.25, 1.0)
+        g = np.clip(1.0 - self._strength * self.noise / self.ps, self._floor, 1.0)
         self.g = 0.5 * self.g + 0.5 * g
         y = np.fft.irfft(spec * self.g, 2 * n).astype(np.float32) * self.win
         out = y[:n] + self.tail
         self.tail = y[n:]
         return out, None
+
+
+def _make_spectral_strong():
+    return SpectralDenoiser(
+        strength=2.6, floor=0.08,
+        id_override="spectral_strong", name_override="Spectral (Strong)",
+    )
 
 
 def _module_available(mod_name):
@@ -302,23 +315,27 @@ def _module_available(mod_name):
 
 
 def available_denoisers():
-    """Return list of (id, display_name, is_installed)."""
-    return [
-        ("rnnoise", "RNNoise", _module_available("pyrnnoise")),
-        ("deepfilter", "DeepFilterNet", _module_available("df")),
-        ("spectral", "Spectral", True),
-    ]
+    """Return list of (id, display_name, is_installed) for usable denoisers."""
+    items = []
+    if _module_available("pyrnnoise"):
+        items.append(("rnnoise", "RNNoise (AI)", True))
+    if _module_available("df"):
+        items.append(("deepfilter", "DeepFilterNet (AI)", True))
+    items.append(("spectral", "Spectral (Soft)", True))
+    items.append(("spectral_strong", "Spectral (Strong)", True))
+    return items
 
 
 def make_denoiser(preferred="rnnoise"):
-    order = {
+    factories = {
         "deepfilter": (DeepFilterDenoiser, RNNoiseDenoiser, SpectralDenoiser),
         "rnnoise": (RNNoiseDenoiser, SpectralDenoiser),
         "spectral": (SpectralDenoiser,),
+        "spectral_strong": (_make_spectral_strong,),
     }.get(preferred, (RNNoiseDenoiser, SpectralDenoiser))
-    for cls in order:
+    for fn in factories:
         try:
-            return cls()
+            return fn()
         except Exception:
             continue
     return SpectralDenoiser()
@@ -484,8 +501,8 @@ class Engine:
         self.error = ""
         self.estimated_latency_ms = 0.0
         self._denoiser_lock = threading.Lock()
-        self.denoiser_id = denoiser_id
         self.denoiser = make_denoiser(denoiser_id)
+        self.denoiser_id = getattr(self.denoiser, "id", denoiser_id)
         self.engine_name = self.denoiser.name
 
         self._hpf = HighPassFilter(self.hpf_cutoff, SR)
@@ -512,13 +529,15 @@ class Engine:
         self._n = 0
 
     def set_denoiser(self, denoiser_id):
-        if denoiser_id == self.denoiser_id and self.denoiser is not None:
+        if self.denoiser is not None and denoiser_id == getattr(self.denoiser, "id", None):
             return self.engine_name
         new_d = make_denoiser(denoiser_id)
         with self._denoiser_lock:
-            self.denoiser_id = denoiser_id
             self.denoiser = new_d
+            self.denoiser_id = getattr(new_d, "id", denoiser_id)
             self.engine_name = new_d.name
+            self._floor = None
+            self._n = 0
         return self.engine_name
 
     def start(self, in_dev, out_dev, mon_dev):
