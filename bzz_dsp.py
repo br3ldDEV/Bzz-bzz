@@ -333,12 +333,14 @@ def make_denoiser(preferred="rnnoise"):
         "spectral": (SpectralDenoiser,),
         "spectral_strong": (_make_spectral_strong,),
     }.get(preferred, (RNNoiseDenoiser, SpectralDenoiser))
+    errors = []
     for fn in factories:
         try:
-            return fn()
-        except Exception:
+            return fn(), ""
+        except Exception as e:
+            errors.append(f"{getattr(fn, '__name__', fn)}: {e}")
             continue
-    return SpectralDenoiser()
+    return SpectralDenoiser(), "; ".join(errors)
 
 
 def _hostapi():
@@ -501,9 +503,11 @@ class Engine:
         self.error = ""
         self.estimated_latency_ms = 0.0
         self._denoiser_lock = threading.Lock()
-        self.denoiser = make_denoiser(denoiser_id)
+        self.denoiser, init_err = make_denoiser(denoiser_id)
         self.denoiser_id = getattr(self.denoiser, "id", denoiser_id)
         self.engine_name = self.denoiser.name
+        if init_err and self.denoiser_id != denoiser_id:
+            self.error = f"Fallback to {self.engine_name}: {init_err}"
 
         self._hpf = HighPassFilter(self.hpf_cutoff, SR)
         self._comp = VoiceCompressor()
@@ -531,13 +535,17 @@ class Engine:
     def set_denoiser(self, denoiser_id):
         if self.denoiser is not None and denoiser_id == getattr(self.denoiser, "id", None):
             return self.engine_name
-        new_d = make_denoiser(denoiser_id)
+        new_d, err = make_denoiser(denoiser_id)
         with self._denoiser_lock:
             self.denoiser = new_d
             self.denoiser_id = getattr(new_d, "id", denoiser_id)
             self.engine_name = new_d.name
             self._floor = None
             self._n = 0
+        if err and self.denoiser_id != denoiser_id:
+            self.error = f"Fallback to {self.engine_name}: {err}"
+        else:
+            self.error = ""
         return self.engine_name
 
     def start(self, in_dev, out_dev, mon_dev):

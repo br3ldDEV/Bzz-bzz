@@ -2,7 +2,9 @@
 cd /d "%~dp0"
 python -m pip install -r requirements.txt pyinstaller
 python -m PyInstaller --noconfirm --onefile --noconsole --name BzzBzz --icon icon.ico ^
-  --add-data "icon.ico;." --add-data "icon512.png;." --collect-all pyrnnoise bzz.py
+  --add-data "icon.ico;." --add-data "icon512.png;." ^
+  --collect-all pyrnnoise --collect-all audiolab --collect-all soxr ^
+  --hidden-import pyrnnoise --hidden-import audiolab bzz.py
 
 if not exist "dist\portable" mkdir "dist\portable"
 copy /y "dist\BzzBzz.exe" "dist\portable\BzzBzz.exe" >nul

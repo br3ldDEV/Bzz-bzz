@@ -17,7 +17,7 @@ from bzz_hotkeys import GlobalHotkeys
 from bzz_i18n import tr
 
 APP_NAME = "Bzz bzz"
-APP_VERSION = "2.0.1"
+APP_VERSION = "2.0.2"
 BASE = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
 EXE_DIR = os.path.dirname(sys.executable) if getattr(sys, "frozen", False) else os.path.dirname(os.path.abspath(__file__))
 IS_PORTABLE = ("--portable" in sys.argv) or os.path.exists(os.path.join(EXE_DIR, "portable.flag"))
@@ -1027,7 +1027,42 @@ class Main(QWidget):
             pass
 
 
+def _run_selftest():
+    import traceback
+    lines = []
+    try:
+        import numpy as np
+        d = dsp.RNNoiseDenoiser()
+        y, p = d.process(np.zeros(dsp.BLOCK, dtype=np.float32) + 0.01)
+        assert len(y) == dsp.BLOCK, f"Bad RNNoise output len: {len(y)}"
+        s = dsp.SpectralDenoiser()
+        ys, _ = s.process(np.zeros(dsp.BLOCK, dtype=np.float32) + 0.01)
+        assert len(ys) == dsp.BLOCK
+        h = dsp.HighPassFilter(80.0)
+        assert len(h.process(ys)) == dsp.BLOCK
+        c = dsp.VoiceCompressor()
+        assert len(c.process(ys, True)) == dsp.BLOCK
+        lines.append(f"SELFTEST OK: RNNoise={d.name}, prob={p}")
+        code = 0
+    except Exception:
+        lines.append("SELFTEST FAILED:\n" + traceback.format_exc())
+        code = 1
+    out = "\n".join(lines)
+    try:
+        with open("selftest.log", "w", encoding="utf-8") as f:
+            f.write(out)
+    except Exception:
+        pass
+    try:
+        print(out)
+    except Exception:
+        pass
+    return code
+
+
 def main():
+    if "--selftest" in sys.argv:
+        return _run_selftest()
     try:
         import ctypes
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("bzzbzz.app")
