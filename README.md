@@ -1,24 +1,43 @@
 # Bzz bzz
 
-Microphone noise suppression (RNNoise) with an input sensitivity threshold, microphone test and system tray mode. Windows 10/11.
+Шумоподавление и обработка микрофона в реальном времени для Windows 10/11 (интерфейс в стиле Discord, трей, глобальные хоткеи, RU/EN).
 
-Requires a virtual audio cable (e.g. VB-CABLE). The app's output is the cable's input; applications use the cable's output as the microphone.
+Для передачи очищенного звука в другие программы (Discord, OBS, Telegram, игры) нужен виртуальный аудиокабель — например, [VB-CABLE](https://vb-audio.com/Cable/).
 
-(For now, the interface is only available in Russian)
-## Run
+## Скачать / Download
 
-```
+Перейдите в раздел **[Releases](../../releases/latest)** и выберите удобный вариант (Python и консоль не нужны):
+
+- **Установщик (`BzzBzz-Setup.exe`)** — обычная установка с ярлыком, автозапуском и удалением через Windows.
+- **Портативная версия (`BzzBzz-Portable-Windows.zip`)** — распакуйте и запустите `BzzBzz.exe`; настройки (`config.json`) хранятся прямо рядом с файлом.
+
+## Возможности / Features
+- **Шумоподавление**: `RNNoise` (по умолчанию, ~10 мс), опциональный `DeepFilterNet` и встроенный `Spectral`, плюс регулятор силы подавления (0–100%).
+- **Обработка голоса (DSP)**:
+  - **High-Pass фильтр** (60–150 Гц) — убирает гул стола и задувание.
+  - **Компрессор / AGC** — выравнивает громкость речи.
+  - **Noise Gate** — авто (VAD) или ручной порог, настройки Hold / Release, lookahead и мягкий лимитер `tanh`.
+- **Удобство**:
+  - Пресеты: **Созвоны**, **Игры / Клавиатура**, **Стрим / Подкаст**.
+  - Глобальные хоткеи: `Ctrl+Shift+M` (Mute), `Ctrl+Shift+N` (Шумоподавление).
+  - Живая иконка пчелы, плавный аудиометр с peak-hold и динамический индикатор в трее.
+  - Запись 8 с с прослушиванием **«До / После»** прямо в приложении.
+  - Автопереподключение USB-микрофона, проверка наличия VB-CABLE, переключение **RU / EN**.
+
+---
+
+## Для разработчиков / From source
+
+```bat
 python -m pip install -r requirements.txt
 python bzz.py
 ```
 
-## Build exe
+Опционально — нейросеть DeepFilterNet:
+```bat
+python -m pip install deepfilternet
+```
 
-`build.bat` → `dist\BzzBzz.exe`
-
-## More info
-<img width="609" height="736" alt="image" src="https://github.com/user-attachments/assets/28f77f3f-47fb-4677-89d3-117846a85aea" />
-
-<img width="736" height="736" alt="image" src="https://github.com/user-attachments/assets/0d822e88-9f07-4908-aea5-357050792ca3" />
-
-Pupue
+### Локальная сборка exe / установщика
+- `build.bat` собирает `dist\BzzBzz.exe` (и `dist\BzzBzz-Setup.exe`, если установлен Inno Setup).
+- В GitHub Actions сборка и публикация релиза запускаются автоматически при пуше тега `v*` (например, `v2.0.0`) или вручную через вкладку **Actions → Build Windows Installer & Portable → Run workflow**.
