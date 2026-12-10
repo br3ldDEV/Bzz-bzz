@@ -30,7 +30,16 @@ jobs:
       - name: Build BzzBzz.exe
         run: |
           python -m PyInstaller --noconfirm --onefile --noconsole --name BzzBzz --icon icon.ico `
-            --add-data "icon.ico;." --add-data "icon512.png;." --collect-all pyrnnoise bzz.py
+            --add-data "icon.ico;." --add-data "icon512.png;." `
+            --collect-all pyrnnoise --collect-all audiolab --collect-all soxr `
+            --hidden-import pyrnnoise --hidden-import audiolab bzz.py
+
+      - name: Verify RNNoise inside built BzzBzz.exe
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath ".\dist\BzzBzz.exe" -ArgumentList "--selftest" -Wait -PassThru
+          if (Test-Path "selftest.log") { Get-Content "selftest.log" }
+          if ($p.ExitCode -ne 0) { throw "BzzBzz.exe --selftest failed with exit code $($p.ExitCode)" }
 
       - name: Package Portable ZIP
         shell: pwsh
