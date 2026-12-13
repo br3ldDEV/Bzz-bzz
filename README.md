@@ -1,3 +1,14 @@
+> [!IMPORTANT]
+> ### 🚀 Вышла новая улучшенная версия — [**ClearWave**](https://github.com/br3ldDEV/ClearWave)!
+>
+> **ClearWave** — полностью переписанный на чистом **Rust** наследник этого проекта:
+> - ⚡ **Ультранизкая задержка (~20 мс)** и минимальная нагрузка на CPU
+> - 🧠 **Встроенный DeepFilterNet3 (AI) + RNNoise (AI) + Spectral** прямо в одном файле
+> - 🪟🐧 **Поддержка Windows 10/11 и Linux** (с автосозданием виртуального микрофона в PipeWire / PulseAudio)
+> - 📦 **Установка в 1 команду**, встроенные логи и диагностика
+>
+> 👉 **Перейти к ClearWave: [github.com/br3ldDEV/ClearWave](https://github.com/br3ldDEV/ClearWave)**
+
 # Bzz bzz
 
 Шумоподавление и обработка микрофона в реальном времени для Windows 10/11 (интерфейс в стиле Discord, трей, глобальные хоткеи, RU/EN).
